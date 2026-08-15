@@ -7,6 +7,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'; // kIsWeb
 import 'dart:typed_data';
 
+// 📦📦📦 LOCATION IMPORTS START 📦📦📦
+import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+// 📦📦📦 LOCATION IMPORTS END 📦📦📦
 
 
 
@@ -40,14 +45,25 @@ class _registersubState extends State<registersub> {
   TextEditingController pin = TextEditingController();
   TextEditingController password = TextEditingController();
   TextEditingController confirmpassword = TextEditingController();
-  TextEditingController latitude = TextEditingController();
-  TextEditingController longitude = TextEditingController();
+  // TextEditingController latitude = TextEditingController();
+  // TextEditingController longitude = TextEditingController();
+
+
+  // 📍📍📍 LOCATION VARIABLES START 📍📍📍
+  LatLng? selectedLocation;
+  final MapController _mapController = MapController();
+  bool _gettingLocation = false;
+  // 📍📍📍 LOCATION VARIABLES END 📍📍📍
+
+
   final _formKey = GlobalKey<FormState>();
   bool _isHidden = true;
   bool _isHidden1 = true;
 
   PlatformFile? _selectedFile;
   Uint8List? _webFileBytes;
+  String? latitude;
+  String? longitude;
   String? _result;
   bool _isLoading = false;
 
@@ -68,7 +84,55 @@ class _registersubState extends State<registersub> {
       }
     }
   }
+  // 📍📍📍 LOCATION LOGIC START 📍📍📍
+  Future<void> _useCurrentLocation() async {
+    setState(() => _gettingLocation = true);
 
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _showSnack("Enable location services", Colors.orange);
+        setState(() => _gettingLocation = false);
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _showSnack("Location permission denied", Colors.red);
+        setState(() => _gettingLocation = false);
+        return;
+      }
+
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      LatLng current =
+      LatLng(position.latitude, position.longitude);
+
+      setState(() {
+        selectedLocation = current;
+        _gettingLocation = false;
+      });
+
+      _mapController.move(current, 15);
+      _showSnack("Location captured successfully", Colors.green);
+    } catch (e) {
+      _showSnack("Error getting location", Colors.red);
+      setState(() => _gettingLocation = false);
+    }
+  }
+
+  void _showSnack(String msg, Color color) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
+  }
+  // 📍📍📍 LOCATION LOGIC END 📍📍📍
 
   void _togglePasswordView() {
     setState(() {
@@ -224,92 +288,78 @@ class _registersubState extends State<registersub> {
                       return null;
                     },
                   ),
-                  SizedBox(height: 7,),
-                  // password
-                  TextFormField(
-                    controller: password,
-                    style: TextStyle(color: Colors.black),
-                    obscureText: _isHidden,
-                    decoration: InputDecoration(
-                      labelText: "Enter your password",
-                      border: OutlineInputBorder(),
+                  // 🗺️🗺️🗺️ MAP LOCATION UI START 🗺️🗺️🗺️
+                  SizedBox(
+                    height: 250,
+                    child: FlutterMap(
+                      mapController: _mapController,
+                      options: MapOptions(
+                        initialCenter: selectedLocation ??
+                            LatLng(11.2588, 75.7804),
+                        initialZoom: 12,
+                        onTap: (_, point) {
+                          setState(() => selectedLocation = point);
+                          _mapController.move(point, 15);
+                          print(".................................................${selectedLocation}");
+                          print(".................................................${selectedLocation?.latitude}");
+                          print(".................................................${selectedLocation?.longitude}");
+                          latitude = point.latitude.toString();
+                          longitude = point.longitude.toString();
+                          print(".................................................${latitude}");
+                          print(".................................................${longitude}");
 
-                      suffixIcon: GestureDetector(
-                        onTap: _togglePasswordView,
-                        child: Icon(
-                          _isHidden ? Icons.visibility : Icons.visibility_off, // Add this line
-                        ),
+                        },
                       ),
+                      children: [
+                        TileLayer(
+                          urlTemplate:
+                          'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'com.autosplash_app.app.package', // Add this for mobile
+                          subdomains: const ['a', 'b', 'c'],
+                        ),
+                        if (selectedLocation != null)
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: selectedLocation!,
+                                // latitude = selectedLocation.latitude.toString(),
+                                // longitude = selectedLocation.longitude.toString(),
+                                child: const Icon(
+                                  Icons.location_on,
+                                  color: Colors.red,
+                                  size: 40,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter a password';
-                      }
-                      if (value.length < 8) {
-                        return 'Password must be at least 8 characters long';
-                      }
-                      if (!value.contains(RegExp(r'[A-Z]'))) {
-                        return 'Password must contain at least one uppercase letter';
-                      }
-                      if (!value.contains(RegExp(r'[0-9]'))) {
-                        return 'Password must contain at least one number';
-                      }
-                      return null;
-                    },
                   ),
-                  SizedBox(height: 7,),
-                  // latitude
-                  TextFormField(
-                    controller: latitude,
-                    style: TextStyle(color: Colors.black),
-                    decoration: InputDecoration(
-                      labelText: "Enter latitude",
-                      border: OutlineInputBorder(),
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter latitude';
-                      }
-                      // Parse to number
-                      final lat = double.tryParse(value);
-                      if (lat == null) {
-                        return 'Please enter a valid decimal number';
-                      }
-                      // Check range (-90 to 90)
-                      if (lat < -90.0 || lat > 90.0) {
-                        return 'Latitude must be between -90 and 90';
-                      }
-                      return null;
-                    },
+                  // 🗺️🗺️🗺️ MAP LOCATION UI END 🗺️🗺️🗺️
+
+                  const SizedBox(height: 12),
+
+                  // 📍📍📍 USE CURRENT LOCATION BUTTON START 📍📍📍
+                  ElevatedButton.icon(
+                    onPressed:
+                    _gettingLocation ? null : _useCurrentLocation,
+                    icon: _gettingLocation
+                        ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                        : const Icon(Icons.my_location),
+                    label: Text(_gettingLocation
+                        ? "Getting Location..."
+                        : "Use Current Location"),
                   ),
-                  SizedBox(height: 7,),
-                  // longitude
-                  TextFormField(
-                    controller: longitude,
-                    style: TextStyle(color: Colors.black),
-                    decoration: InputDecoration(
-                      labelText: "Enter longitude",
-                      border: OutlineInputBorder(),
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter longitude';
-                      }
-                      // Parse to number
-                      final lng = double.tryParse(value);
-                      if (lng == null) {
-                        return 'Please enter a valid decimal number';
-                      }
-                      // Check range (-180 to 180)
-                      if (lng < -180.0 || lng > 180.0) {
-                        return 'Longitude must be between -180 and 180';
-                      }
-                      return null;
-                    },
-                  ),
-                  SizedBox(height: 7,),
+                  // 📍📍📍 USE CURRENT LOCATION BUTTON END 📍📍📍
+
+                  const SizedBox(height: 20),
                   // password
                   TextFormField(
                     controller: password,
@@ -415,8 +465,8 @@ class _registersubState extends State<registersub> {
                             data.fields['post'] = post.text;
                             data.fields['pin'] = pin.text;
                             data.fields['password'] = password.text;
-                            data.fields['latitude'] = latitude.text;
-                            data.fields['longitude'] = longitude.text;
+                            data.fields['latitude'] = latitude.toString();
+                            data.fields['longitude'] = longitude.toString();
                             //file sending to django
                             if (kIsWeb) {
                               // for web site

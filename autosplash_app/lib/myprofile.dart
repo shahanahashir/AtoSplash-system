@@ -13,6 +13,12 @@ import 'package:flutter/foundation.dart'; // kIsWeb
 import 'dart:typed_data';
 //end file
 
+// 📦📦📦 LOCATION IMPORTS START 📦📦📦
+import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+// 📦📦📦 LOCATION IMPORTS END 📦📦📦
+
 void main(){
   runApp(myprofile());
 }
@@ -41,10 +47,18 @@ class _myprofilesubState extends State<myprofilesub> {
   TextEditingController place = TextEditingController();
   TextEditingController post = TextEditingController();
   TextEditingController pin = TextEditingController();
-  TextEditingController latitude = TextEditingController();
-  TextEditingController longitude = TextEditingController();
+  // TextEditingController latitude = TextEditingController();
+  // TextEditingController longitude = TextEditingController();
+  // 📍📍📍 LOCATION VARIABLES START 📍📍📍
+  LatLng? selectedLocation;
+  final MapController _mapController = MapController();
+  bool _gettingLocation = false;
+  // 📍📍📍 LOCATION VARIABLES END 📍📍📍
+
   final _formKey =GlobalKey<FormState>();
   String image = "";
+  String latitude = "";
+  String longitude = "";
 
 // 📸 FILE UPLOAD VARIABLES
   PlatformFile? _selectedFile;
@@ -52,6 +66,57 @@ class _myprofilesubState extends State<myprofilesub> {
   String? _result;
   bool _isLoading = false;
 // end file variable
+
+  // 📍📍📍 LOCATION LOGIC START 📍📍📍
+  Future<void> _useCurrentLocation() async {
+    setState(() => _gettingLocation = true);
+
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _showSnack("Enable location services", Colors.orange);
+        setState(() => _gettingLocation = false);
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _showSnack("Location permission denied", Colors.red);
+        setState(() => _gettingLocation = false);
+        return;
+      }
+
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      LatLng current =
+      LatLng(position.latitude, position.longitude);
+
+      setState(() {
+        selectedLocation = current;
+        _gettingLocation = false;
+      });
+
+      _mapController.move(current, 15);
+      _showSnack("Location captured successfully", Colors.green);
+    } catch (e) {
+      _showSnack("Error getting location", Colors.red);
+      setState(() => _gettingLocation = false);
+    }
+  }
+
+  void _showSnack(String msg, Color color) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
+  }
+  // 📍📍📍 LOCATION LOGIC END 📍📍📍
+
 
   // 📸 PICK FILE FUNCTION add in pubsec "file_picker: ^8.0.7" below of http
 
@@ -86,8 +151,8 @@ class _myprofilesubState extends State<myprofilesub> {
     place.text = response['place'].toString();
     post.text = response['post'].toString();
     pin.text = response['pin'].toString();
-    latitude.text = response['latitude'].toString();
-    longitude.text = response['longitude'].toString();
+    // latitude.text = response['latitude'].toString();
+    // longitude.text = response['longitude'].toString();
     setState(() {
       image = prefs.getString("url").toString()+response['image'].toString();
     });
@@ -310,59 +375,70 @@ class _myprofilesubState extends State<myprofilesub> {
                   // },
                   //     child: Text("Select image from Gallery")
                   // ),
-                  SizedBox(height: 7,),
-                  // latitude
-                  TextFormField(
-                    controller: latitude,
-                    style: TextStyle(color: Colors.black),
-                    decoration: InputDecoration(
-                      labelText: "Enter latitude",
-                      border: OutlineInputBorder(),
+                  // 🗺️🗺️🗺️ MAP LOCATION UI START 🗺️🗺️🗺️
+                  SizedBox(
+                    height: 250,
+                    child: FlutterMap(
+                      mapController: _mapController,
+                      options: MapOptions(
+                        initialCenter: selectedLocation ??
+                            LatLng(11.2588, 75.7804),
+                        initialZoom: 12,
+                        onTap: (_, point) {
+                          setState(() => selectedLocation = point);
+                          _mapController.move(point, 15);
+                          latitude = point.latitude.toString();
+                          longitude = point.longitude.toString();
+                        },
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate:
+                          'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'com.autosplash_app.app.package', // Add this for mobile
+                          subdomains: const ['a', 'b', 'c'],
+                        ),
+                        if (selectedLocation != null)
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: selectedLocation!,
+                                child: const Icon(
+                                  Icons.location_on,
+                                  color: Colors.red,
+                                  size: 40,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter latitude';
-                      }
-                      // Parse to number
-                      final lat = double.tryParse(value);
-                      if (lat == null) {
-                        return 'Please enter a valid decimal number';
-                      }
-                      // Check range (-90 to 90)
-                      if (lat < -90.0 || lat > 90.0) {
-                        return 'Latitude must be between -90 and 90';
-                      }
-                      return null;
-                    },
                   ),
-                  SizedBox(height: 7,),
-                  // longitude
-                  TextFormField(
-                    controller: longitude,
-                    style: TextStyle(color: Colors.black),
-                    decoration: InputDecoration(
-                      labelText: "Enter longitude",
-                      border: OutlineInputBorder(),
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter longitude';
-                      }
-                      // Parse to number
-                      final lng = double.tryParse(value);
-                      if (lng == null) {
-                        return 'Please enter a valid decimal number';
-                      }
-                      // Check range (-180 to 180)
-                      if (lng < -180.0 || lng > 180.0) {
-                        return 'Longitude must be between -180 and 180';
-                      }
-                      return null;
-                    },
+                  // 🗺️🗺️🗺️ MAP LOCATION UI END 🗺️🗺️🗺️
+
+                  const SizedBox(height: 12),
+
+                  // 📍📍📍 USE CURRENT LOCATION BUTTON START 📍📍📍
+                  ElevatedButton.icon(
+                    onPressed:
+                    _gettingLocation ? null : _useCurrentLocation,
+                    icon: _gettingLocation
+                        ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                        : const Icon(Icons.my_location),
+                    label: Text(_gettingLocation
+                        ? "Getting Location..."
+                        : "Use Current Location"),
                   ),
-                  SizedBox(height: 7,),
+                  // 📍📍📍 USE CURRENT LOCATION BUTTON END 📍📍📍
+
+                  const SizedBox(height: 20),
                   //  button update profile
                   SizedBox(
                     width: 350,
@@ -384,8 +460,8 @@ class _myprofilesubState extends State<myprofilesub> {
                           data.fields['place'] = place.text;
                           data.fields['post'] = post.text;
                           data.fields['pin'] = pin.text;
-                          data.fields['latitude'] = latitude.text;
-                          data.fields['longitude'] = longitude.text;
+                          data.fields['latitude'] = latitude.toString();
+                          data.fields['longitude'] = longitude.toString();
                          if(_selectedFile != null)//if new image is selected then add otherwise previous image is selected
                            {
                              if (kIsWeb) {
@@ -452,4 +528,62 @@ class _myprofilesubState extends State<myprofilesub> {
     );
   }
 }
+
+/* 📍📍📍 LOCATION PICKER SCREEN START 📍📍📍 */
+class LocationPicker extends StatefulWidget {
+  final LatLng initial;
+  const LocationPicker({Key? key, required this.initial}) : super(key: key);
+
+  @override
+  State<LocationPicker> createState() => _LocationPickerState();
+}
+
+class _LocationPickerState extends State<LocationPicker> {
+  late LatLng picked;
+  final MapController _mapController = MapController();
+
+  @override
+  void initState() {
+    super.initState();
+    picked = widget.initial;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Pick Location"),
+        backgroundColor: Colors.green,
+      ),
+      body: FlutterMap(
+        mapController: _mapController,
+        options: MapOptions(
+          initialCenter: picked,
+          initialZoom: 13,
+          onTap: (_, point) => setState(() => picked = point),
+        ),
+        children: [
+          TileLayer(
+            urlTemplate:
+            'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+          ),
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: picked,
+                child: const Icon(Icons.location_on,
+                    color: Colors.red, size: 40),
+              ),
+            ],
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => Navigator.pop(context, picked),
+        child: const Icon(Icons.check),
+      ),
+    );
+  }
+}
+/* 📍📍📍 LOCATION PICKER SCREEN END 📍📍📍 */
 

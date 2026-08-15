@@ -1,3 +1,4 @@
+import 'package:autosplash_app/RazorpayScreen.dart';
 import 'package:autosplash_app/changepassword.dart';
 import 'package:autosplash_app/homepage.dart';
 import 'package:autosplash_app/logins.dart';
@@ -60,6 +61,7 @@ class _booking_statussubState extends State<booking_statussub> {
         joke["longitude"].toString(),
         joke["booking_status"].toString(),
         joke["rstatus"].toString(),
+        joke["payment_method"].toString(),
       );
       jokes.add(newJoke);
     }
@@ -150,6 +152,17 @@ class _booking_statussubState extends State<booking_statussub> {
                             _buildRow("Latitude:", i.latitude.toString()),
                             _buildRow("Longitude", i.longitude.toString()),
                             _buildRow("Booking Status:", i.booking_status.toString()),
+                            if(i.payment_method.toString() == "not paid")...[
+                            ElevatedButton(onPressed: () async {
+                              SharedPreferences prefs = await SharedPreferences.getInstance();
+                              var data = await http.post(Uri.parse("${prefs.getString("url").toString()}/make_payment_flutter"),body:{"bid":i.id,"user_id":prefs.getString("user_id").toString()});
+                              prefs.setString("booking_id", i.id);
+                              prefs.setString("fee", i.total_amount.toString());
+                              Navigator.push(context, MaterialPageRoute(builder: (context)=>RazorpayScreen()));
+                            },
+                              child: Text("Make Payment")),
+                            ],
+
                             if(i.rstatus.toString() == "0")...[
                               ElevatedButton(onPressed: () async {
                                 SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -162,9 +175,17 @@ class _booking_statussubState extends State<booking_statussub> {
                                children: [
                                  Text("You have already reviewed this booking")
                                ],
-                             )
-                            ]
-                          
+                             ),
+                            ],
+
+                            // ElevatedButton(onPressed: () async {
+                            //   SharedPreferences prefs = await SharedPreferences.getInstance();
+                            //   var data = await http.post(Uri.parse("${prefs.getString("url").toString()}/make_payment_flutter"),body:{"bid":i.id,"user_id":prefs.getString("user_id").toString()});
+                            //   prefs.setString("booking_id", i.id);
+                            //   prefs.setString("fee", i.total_amount.toString());
+                            //   Navigator.push(context, MaterialPageRoute(builder: (context)=>RazorpayScreen()));
+                            // }, child: Text("Make Payment")),
+
                           ],
                         ),
                       ),
@@ -235,11 +256,12 @@ class Joke {
   final String longitude;
   final String booking_status;
   final String rstatus;
+  final String payment_method;
 
 
 
 
-  Joke(this.id, this.service_name, this.service_details, this.price, this.booking_date, this.booking_time, this.vehicle_name, this.vehicle_number, this.delivery_option, this.total_amount, this.latitude, this.longitude, this.booking_status, this.rstatus);
+  Joke(this.id, this.service_name, this.service_details, this.price, this.booking_date, this.booking_time, this.vehicle_name, this.vehicle_number, this.delivery_option, this.total_amount, this.latitude, this.longitude, this.booking_status, this.rstatus, this.payment_method);
 //  print("hiiiii");
 }
 //step 5 end
