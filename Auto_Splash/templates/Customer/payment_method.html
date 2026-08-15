@@ -1,0 +1,48 @@
+{% extends 'Customer/dashboard.html' %}
+{% block body %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>User Booking Service</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+
+</head>
+<body onload="GetMylocation()">
+  <div class="container">
+    <h2 class="mb-4">User Booking</h2>
+    <form method="post" enctype="multipart/form-data" action="/payment_post">
+        <input type="hidden" name="id" value="{{ id }}">
+        <input type="hidden" name="price" value="{{ price }}">
+        <div class="row mb-3">
+        <label class="col-sm-4 ">Payment Method</label>
+        <div class="col-sm-8">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="payment_method" id="online" value="online" required>
+            <label class="form-check-label" for="online">Online</label>
+          </div>
+            <br>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="payment_method" id="offline" value="offline" required>
+            <label class="form-check-label" for="offline">Offline</label>
+          </div>
+        </div>
+
+      <div class="row mb-3">
+        <div class="offset-sm-4 col-sm-8">
+            <button type="submit" class="btn btn-primary">Payment</button>
+        </div>
+      </div>
+    </form>
+  </div>
+<style type="text/css">
+html { height: 100% }
+body { height: 100%; margin: 0; padding: 0 }
+#gmap { width: 100%; height: 680px; border: double; }
+</style>
+
+</body>
+</html>
+{% endblock %}

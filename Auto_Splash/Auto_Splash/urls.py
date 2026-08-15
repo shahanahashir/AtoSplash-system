@@ -38,6 +38,10 @@ urlpatterns = [
     path('reject/<id>',views.reject),
     path('register',views.register),
     path('book_service/<id>',views.book_service),
+    path('payment/<id>',views.payment),
+    path('payment_post',views.payment_post),
+    path('default',views.default),
+    path('online_payment_success',views.online_payment_success),
     path('booking_status',views.booking_status),
     path('user_change_password',views.user_change_password),
     path('send_reviewandrating/<id>',views.send_reviewandrating),
@@ -74,5 +78,9 @@ urlpatterns = [
 
     path('user_sendchat', views.user_sendchat),
     path('user_viewchat', views.user_viewchat),
+
+
+    path('payment_flutter', views.payment_flutter),
+    path('make_payment_flutter', views.make_payment_flutter),
 ]
 urlpatterns+=static(settings.MEDIA_URL,document_root=settings.MEDIA_ROOT)

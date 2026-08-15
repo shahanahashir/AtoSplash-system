@@ -320,7 +320,7 @@ def book_service(request,id):
     # current date setting in the calender  and other previous dates are to be disabled for selecting fom user data
     from datetime import datetime,timedelta
     start_date = datetime.now().date()
-    new_date = start_date + timedelta(days=1)
+    new_date = start_date + timedelta()
     if request.method == 'POST':
         data = Service.objects.get(id=id)
         booking_date = request.POST['booking_date']
@@ -346,6 +346,7 @@ def book_service(request,id):
             obj.longitude = longitude
             obj.total_amount = int(data.price)+50
             obj.booking_status = "Pending"
+            obj.payment_method = "not paid"
             obj.save()
             messages.success(request, "You Booked Service Successfully")
             return redirect('/booking_status')
@@ -356,10 +357,15 @@ def book_service(request,id):
 def booking_status(request):
     data = Booking.objects.filter(CUSTOMER=request.session['sid'])
     for i in data:
+        # if Payment.objects.filter(BOOKING_id=i.id,CUSTOMER=request.session['sid']).exists():
+        #     status = Payment.objects.get(BOOKING_id=i.id,CUSTOMER=request.session['sid']).status
+        #     print(status)
         if Review.objects.filter(BOOKING=i.id).exists():
             i.rstatus = "1"
         else:
-            i.rstatus = "0"
+            if Booking.objects.filter(id=i.id,booking_date__lte=datetime.now()):
+                i.rstatus = "0"
+                print("hiiiii")
     return render(request,"Customer/user_booking_status.html",{'data':data})
 
 @login_required
@@ -749,6 +755,10 @@ def book_status_flutter(request,id):
     data = Booking.objects.filter(CUSTOMER_id=id)
     ab = []
     for i in data:
+        # if i.payment_method == "online" or "offline":
+        #     pay = "1"
+        # else:
+        #     pay = "0"
         if Review.objects.filter(BOOKING=i.id).exists():
             rstatus = "1"
         else:
@@ -767,7 +777,8 @@ def book_status_flutter(request,id):
             "latitude": i.latitude,
             "longitude": i.longitude,
             "booking_status": i.booking_status,
-            "rstatus" : rstatus
+            "rstatus" : rstatus,
+            "payment_method" : i.payment_method
 
         })
     return JsonResponse({"status":"successfully booked","data":ab})
@@ -1059,3 +1070,97 @@ def user_viewchat(request):
 
 
     return JsonResponse({'status':"ok",'data':l})
+
+# ------------------------------------------------web payment----------------------------------------------------
+def payment(request,id):
+    price = Booking.objects.get(id=id).total_amount
+    # ee "request.session['price']" vazhi pass cheyyunnath pole thanne "redirect" il + ittitt pass cheythal mathi "redirect('/default/'+price)"
+    request.session['price'] = price
+    return render(request,"Customer/payment_method.html",{"id":id,"price":price})
+
+def payment_post(request):
+    id = request.POST['id']
+    request.session['bid'] = id
+    payment_method = request.POST['payment_method']
+    date = datetime.now().date()
+    status = "paid "+payment_method
+    print(status)
+    data = Payment()
+    data.status = status
+    data.payment_method = payment_method
+    data.date = date
+    data.BOOKING_id = id
+    data.CUSTOMER_id = request.session['sid']
+    data.save()
+    if payment_method=="offline":
+        Booking.objects.filter(id=id).update(payment_method=status,)
+        print(Booking.objects.get(id=id).payment_method)
+        return redirect('/booking_status')
+    else:
+        Booking.objects.filter(id=id).update(payment_method=status,)
+        print(Booking.objects.get(id=id).payment_method)
+        return redirect('/default')
+
+def default(request):
+    import razorpay
+
+    razorpay_api_key = "rzp_test_MJOAVy77oMVaYv"
+    razorpay_secret_key = "MvUZ03MPzLq3lkvMneYECQsk"
+
+    razorpay_client = razorpay.Client(auth=(razorpay_api_key, razorpay_secret_key))
+
+    amount = int(request.session['price'])*100
+    # amount = float(amount)
+
+    # Create a Razorpay order (you need to implement this based on your logic)
+    order_data = {
+        'amount': amount,
+        'currency': 'INR',
+        'receipt': 'order_rcptid_11',
+        'payment_capture': '1',  # Auto-capture payment
+    }
+
+    # Create an order
+    order = razorpay_client.order.create(data=order_data)
+
+    context = {
+        'razorpay_api_key': razorpay_api_key,
+        'amount': order_data['amount'],
+        'currency': order_data['currency'],
+        'order_id': order['id'],
+    }
+
+    return render(request, 'Customer/payment.html',{'razorpay_api_key': razorpay_api_key,
+                                            'amount': order_data['amount'],
+                                            'currency': order_data['currency'],
+                                            'order_id': order['id']})
+
+def online_payment_success(request):
+    id = request.session['bid']
+    Booking.objects.filter(id=id).update(payment="Online method", payment_date=datetime.now())
+    return redirect('/booking_status')
+# -------------------------------------------end---------------------------------------------------------------
+# ------------------------------------payment_flutter-----------------------------------------------------------
+
+def make_payment_flutter(request):
+    bid = request.POST['bid']
+    user_id = request.POST['user_id']
+    if Payment.objects.filter(BOOKING_id=bid,CUSTOMER_id=user_id).exists():
+        return JsonResponse({'status':'not allowed'})
+    else:
+        return JsonResponse({'status':'allowed'})
+
+def payment_flutter(request):
+    bid = request.POST['bid']
+    payment_method = request.POST['mode']
+    user_id = request.POST['user_id']
+    status = "paid "+payment_method
+    data = Payment()
+    data.payment_method = payment_method
+    data.status = status
+    data.date = datetime.now().date()
+    data.BOOKING_id = bid
+    data.CUSTOMER_id = user_id
+    data.save()
+    Booking.objects.filter(id=bid).update(payment_method=payment_method,)
+    return JsonResponse({'status':"paid successfully"})

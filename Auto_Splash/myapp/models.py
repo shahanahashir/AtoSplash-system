@@ -34,6 +34,7 @@ class Booking(models.Model):
     booking_status = models.CharField(max_length=50)
     latitude = models.CharField(max_length=200)
     longitude = models.CharField(max_length=200)
+    payment_method = models.CharField(max_length=200)
 
 class Review(models.Model):
     BOOKING = models.ForeignKey(Booking,on_delete=models.CASCADE)
@@ -46,3 +47,10 @@ class Chat(models.Model):
     type = models.CharField(max_length=200)
     message = models.CharField(max_length=200)
     date = models.CharField(max_length=200)
+
+class Payment(models.Model):
+    payment_method = models.CharField(max_length=200)
+    date = models.CharField(max_length=200)
+    status = models.CharField(max_length=200)
+    BOOKING = models.ForeignKey(Booking,on_delete=models.CASCADE)
+    CUSTOMER = models.ForeignKey(Customer,on_delete=models.CASCADE)

@@ -40,6 +40,7 @@
           <th>Total Amount</th>
           <th>Location</th>
           <th>Booking Status</th>
+            <th>Booking Payment</th>
             <th>Action</th>
         </tr>
       </thead>
@@ -58,6 +59,18 @@
           <td>{{ i.total_amount }}</td>
           <td><a href="https://www.google.com/maps/?q={{ i.latitude }},{{ i.longitude }}">Click here</a> </td>
           <td>{{ i.booking_status }}</td>
+
+        <td>{% if i.booking_status == "Pending" %}
+        <p>not yet finished</p>
+            {% elif i.booking_status == "Approved"%}
+                {% if i.payment_method == "not paid" %}
+               <a href="/payment/{{ i.id }}"><button class="btn btn-sm btn-primary">Make Payment</button></a>
+                {% else %}
+                    {{ i.payment_method }}
+            {% endif %}
+
+            {% endif %}
+        </td>
           <td>
 {#          to hide the button from of sending rivew to the status is PENDING and REJECT the cod is below#}
               {% if i.booking_status == "Approved" %}
@@ -85,38 +98,6 @@
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-
-  <script>
-    // Custom filtering function for date range
-    $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
-      let min = $('#minDate').val();
-      let max = $('#maxDate').val();
-      let dob = data[3]; // Index of DOB column
-
-      if (!min && !max) return true;
-
-      const date = new Date(dob);
-      const minDate = min ? new Date(min) : null;
-      const maxDate = max ? new Date(max) : null;
-
-      if (
-        (!minDate || date >= minDate) &&
-        (!maxDate || date <= maxDate)
-      ) {
-        return true;
-      }
-      return false;
-    });
-
-    $(document).ready(function () {
-      const table = $('#registrationTable').DataTable();
-
-      // Event listeners for date range filtering
-      $('#minDate, #maxDate').on('change', function () {
-        table.draw();
-      });
-    });
-  </script>
 </body>
 </html>
 {% endblock %}
